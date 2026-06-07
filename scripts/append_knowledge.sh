@@ -46,6 +46,9 @@ case "$target" in
   algorithm-catalog)
     target_file="$ref_dir/algorithm-catalog.md"
     ;;
+  software-patterns)
+    target_file="$ref_dir/software-patterns.md"
+    ;;
   *)
     echo "未知目标文件: $target" >&2
     echo "可用: problem-index, control-patterns, hardware-db, algorithm-catalog" >&2

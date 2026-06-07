@@ -122,7 +122,9 @@ description: >
 
 ### B.3 方案生成
 
-根据 `references/control-patterns.md`、`references/hardware-db.md` 和 `references/algorithm-catalog.md` 生成 3 个方案（若用户要求"快速方案"，仅生成方案A）：
+根据 `references/control-patterns.md`、`references/hardware-db.md`、`references/algorithm-catalog.md` 和 `references/software-patterns.md` 生成 3 个方案（若用户要求"快速方案"，仅生成方案A）：
+- 从 software-patterns.md Part 1 选取视觉方案（颜色阈值 / YOLO / 灰度形态学）
+- 从 software-patterns.md Part 2-3 选取 MCU 架构 + 通信协议 + 降级策略
 
 **方案A — 稳健路线**（成熟方案，高成功率）：
 - 从已有成功方案中选取最成熟、实现难度最低的方案
@@ -198,6 +200,7 @@ description: >
 | 解题模式 | `references/control-patterns.md` |
 | 器件选型 | `references/hardware-db.md` |
 | 算法细节 | `references/algorithm-catalog.md` |
+| 软件模式 | `references/software-patterns.md` |
 
 ### C.3 写入质量门禁
 
@@ -233,6 +236,7 @@ description: >
 - `references/control-patterns.md` — 控制类方案模式库
 - `references/hardware-db.md` — 常用器件选型速查表
 - `references/algorithm-catalog.md` — 控制算法目录
+- `references/software-patterns.md` — 软件模式库（视觉+MCU+集成）
 
 ### 模板文件
 - `references/solution-template.md` — 方案输出 11 项模板
