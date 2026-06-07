@@ -33,11 +33,18 @@ if [[ ! -f "$index_file" ]]; then
 fi
 
 # 解析用户输入的器件清单为数组
-IFS=',' read -ra user_devices <<< "$materials"
-# 去除空白
-for i in "${!user_devices[@]}"; do
-  user_devices[$i]=$(echo "${user_devices[$i]}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]')
+IFS=',' read -ra user_devices_raw <<< "$materials"
+user_devices=()
+for d in "${user_devices_raw[@]}"; do
+  d=$(echo "$d" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]')
+  [[ -z "$d" ]] && continue
+  user_devices+=("$d")
 done
+
+if [[ ${#user_devices[@]} -eq 0 ]]; then
+  echo "错误: 请提供至少一个器件" >&2
+  exit 1
+fi
 
 echo "=== 输入器件清单 (${#user_devices[@]} 项) ==="
 printf "  %s\n" "${user_devices[@]}"
@@ -49,6 +56,8 @@ tmpfile=$(mktemp)
 trap 'rm -f "$tmpfile"' EXIT
 
 current_year=""
+data_row_seen=0
+
 while IFS= read -r line; do
   # 追踪年份标题
   if [[ "$line" =~ ^##[[:space:]]+([0-9]{4}) ]]; then
@@ -56,22 +65,28 @@ while IFS= read -r line; do
     continue
   fi
   if [[ "$line" =~ ^\|.*\|.*\|.*\|.*\|.*\|$ ]] && [[ ! "$line" =~ ^\|[-[:space:]]+\| ]] && [[ ! "$line" =~ 题号 ]]; then
+    if [[ -z "$current_year" ]]; then
+      echo "警告: 数据行缺少年份标题，跳过: ${line:0:60}..." >&2
+      continue
+    fi
+    data_row_seen=1
+
     # 提取第6列（清单指纹）
     fingerprint=$(echo "$line" | awk -F'|' '{gsub(/^[[:space:]]+|[[:space:]]+$/, "", $6); print $6}')
     fingerprint_lower=$(echo "$fingerprint" | tr '[:upper:]' '[:lower:]')
 
-    if [[ -z "$fingerprint" || "$fingerprint" == "—" || "$fingerprint" == "清单指纹" ]]; then
+    if [[ -z "$fingerprint" || "$fingerprint" == "—" || "$fingerprint" == "清单指纹" || "$fingerprint" == "综合" ]]; then
       continue
     fi
 
-    # 计算交集（用户清单器件在指纹中出现的数量）
+    # 计算交集（使用 -F 固定字符串 + 单词边界匹配）
     intersection=0
-    union="${#user_devices[@]}"
     matched=""
     missing=""
 
     for dev in "${user_devices[@]}"; do
-      if echo "$fingerprint_lower" | grep -q "$dev" 2>/dev/null; then
+      # 用 grep -qFw 做固定字符串+单词边界匹配
+      if echo "$fingerprint_lower" | grep -qFw "$dev" 2>/dev/null; then
         intersection=$((intersection + 1))
         matched="$matched, $dev"
       else
@@ -79,10 +94,21 @@ while IFS= read -r line; do
       fi
     done
 
-    # 指纹中的器件数（估计）
+    # 去重器件集合计算（避免复合描述干扰 union）
     IFS=',' read -ra fp_devices <<< "$fingerprint"
-    fp_count=${#fp_devices[@]}
-    union=$(( ${#user_devices[@]} + fp_count - intersection ))
+    declare -A fp_set
+    fp_unique_count=0
+    for fd in "${fp_devices[@]}"; do
+      fd=$(echo "$fd" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]')
+      [[ -z "$fd" ]] && continue
+      if [[ -z "${fp_set[$fd]:-}" ]]; then
+        fp_set["$fd"]=1
+        fp_unique_count=$((fp_unique_count + 1))
+      fi
+    done
+    unset fp_set
+
+    union=$(( ${#user_devices[@]} + fp_unique_count - intersection ))
 
     if [[ $intersection -gt 0 ]]; then
       # Jaccard 相似度
@@ -90,14 +116,15 @@ while IFS= read -r line; do
       matched=$(echo "$matched" | sed 's/^, //')
       missing=$(echo "$missing" | sed 's/^, //')
 
-      # 年份使用章节标题
-      year="$current_year"
-      echo "$similarity|$year|匹配:[$matched]|缺失:[$missing]|$fingerprint" >> "$tmpfile"
+      echo "$similarity|$current_year|匹配:[$matched]|缺失:[$missing]|$fingerprint" >> "$tmpfile"
     fi
   fi
 done < "$index_file"
 
 if [[ ! -s "$tmpfile" ]]; then
+  if [[ $data_row_seen -eq 0 ]]; then
+    echo "警告: 未在索引文件中找到有效数据行，请检查 problem-index.md 格式是否正确" >&2
+  fi
   echo "未找到相似清单。建议触发网络搜索。"
   exit 0
 fi

@@ -32,8 +32,18 @@ if [[ ! -f "$index_file" ]]; then
   exit 1
 fi
 
-# 将关键词拆分为数组
-IFS=' ' read -ra kw_array <<< "$keywords"
+# 将关键词拆分为数组，过滤空字符串
+IFS=' ' read -ra kw_array_raw <<< "$keywords"
+kw_array=()
+for kw in "${kw_array_raw[@]}"; do
+  [[ -z "$kw" ]] && continue
+  kw_array+=("$kw")
+done
+
+if [[ ${#kw_array[@]} -eq 0 ]]; then
+  echo "错误: 请提供至少一个搜索关键词" >&2
+  exit 1
+fi
 
 echo "=== 搜索关键词: $keywords ==="
 echo "=== Top-$top_n 匹配结果 ==="
@@ -49,8 +59,10 @@ while IFS= read -r line; do
     score=0
     line_lower=$(echo "$line" | tr '[:upper:]' '[:lower:]')
     for kw in "${kw_array[@]}"; do
+      [[ -z "$kw" ]] && continue
       kw_lower=$(echo "$kw" | tr '[:upper:]' '[:lower:]')
-      count=$(set +o pipefail; echo "$line_lower" | grep -o "$kw_lower" 2>/dev/null | wc -l | tr -d ' '; true)
+      # 使用 -F 固定字符串匹配，防止正则元字符误匹配
+      count=$(set +o pipefail; echo "$line_lower" | grep -oF "$kw_lower" 2>/dev/null | wc -l | tr -d ' '; true)
       count=${count:-0}
       score=$((score + count))
     done
