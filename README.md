@@ -31,10 +31,10 @@
 
 ```bash
 # Claude Code 全局安装
-git clone https://github.com/<your-username>/dian-sai-solver.git ~/.claude/skills/dian-sai-solver
+git clone https://github.com/RyanZhangK/nuedc-skill.git ~/.claude/skills/dian-sai-solver
 
 # 或通过 AgentSkills 安装
-npx skills add <your-username>/dian-sai-solver -g -y
+npx skills add RyanZhangK/nuedc-skill -g -y
 ```
 
 ### 依赖
